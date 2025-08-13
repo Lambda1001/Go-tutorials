@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Universal Clipboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7fafc;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+    <div class="bg-white p-8 rounded-2xl shadow-xl w-full max-w-2xl text-center">
+        <h1 class="text-3xl font-bold text-gray-800 mb-6">Universal Clipboard Mockup</h1>
+        <p class="text-gray-600 mb-8">
+            Try copying text from the input below, and it will appear in the "Received Content" box on all other open tabs or devices.
+        </p>
+
+        <div class="mb-8">
+            <label for="clipboard-input" class="block text-sm font-medium text-gray-700 mb-2 text-left">
+                Type and Copy Text Here:
+            </label>
+            <textarea
+                id="clipboard-input"
+                class="w-full p-4 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors duration-200"
+                rows="5"
+                placeholder="Hello, I will be copied and broadcast!"></textarea>
+        </div>
+
+        <div class="bg-gray-50 p-6 rounded-2xl border border-gray-200 text-left">
+            <h2 class="text-xl font-semibold text-gray-800 mb-4">Received Content</h2>
+            <div id="received-content" class="text-gray-800 break-words whitespace-pre-wrap">
+                <!-- Content from other devices will appear here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Use an immediately invoked function expression (IIFE) to encapsulate the script.
+        (function() {
+            // Get references to the HTML elements.
+            const inputField = document.getElementById('clipboard-input');
+            const receivedContentDiv = document.getElementById('received-content');
+
+            // Determine the WebSocket URL based on the current location.
+            const wsUrl = `ws://${window.location.host}/ws`;
+            let socket;
+
+            // Function to connect to the WebSocket server.
+            function connect() {
+                // If a socket already exists and is open, do nothing.
+                if (socket && socket.readyState === WebSocket.OPEN) {
+                    return;
+                }
+                
+                // Create a new WebSocket connection.
+                socket = new WebSocket(wsUrl);
+
+                // Event handler for when the connection is successfully opened.
+                socket.onopen = function() {
+                    console.log("Connected to the WebSocket server.");
+                    receivedContentDiv.innerHTML += `
+                        <p class="text-green-500">
+                            <strong>Status:</strong> Connected.
+                            <br>
+                            Try opening this page in another browser tab or device.
+                        </p>
+                    `;
+                };
+
+                // Event handler for incoming messages from the server.
+                socket.onmessage = function(event) {
+                    console.log("Received message from server:", event.data);
+                    // Update the received content div with the new clipboard data.
+                    receivedContentDiv.innerHTML = `<p class="text-gray-800">${event.data}</p>`;
+                };
+
+                // Event handler for when the connection is closed.
+                socket.onclose = function(event) {
+                    console.log("Disconnected from the WebSocket server:", event.reason);
+                    receivedContentDiv.innerHTML += `
+                        <p class="text-red-500 mt-2">
+                            <strong>Status:</strong> Disconnected. Reconnecting...
+                        </p>
+                    `;
+                    // Attempt to reconnect after a short delay.
+                    setTimeout(connect, 1000);
+                };
+
+                // Event handler for any errors.
+                socket.onerror = function(error) {
+                    console.error("WebSocket Error:", error);
+                    socket.close();
+                };
+            }
+
+            // Listen for the 'copy' event on the input field.
+            inputField.addEventListener('keyup', function(event) {
+                // Get the text that was copied.
+                const copiedText = event.target.value;
+                
+                if (copiedText && socket.readyState === WebSocket.OPEN) {
+                    // Send the copied text over the WebSocket connection.
+                    socket.send(copiedText);
+                    console.log("Sent copied text to server:", copiedText);
+                } else {
+                    console.log("No text was copied or the socket is not open.");
+                }
+            });
+
+            // Start the connection process.
+            connect();
+        })();
+    </script>
+</body>
+</html>
